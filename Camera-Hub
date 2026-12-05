@@ -1,6 +1,5 @@
 -- ============================================================
---  ST BLOCKADE BATTLEFRONT - CAMERA TECH OS (FULLY FUNCTIONAL)
---  Includes UI + Working Features + Auto-Respawn Re-application
+--  ST BLOCKADE BATTLEFRONT - CAMERA TECH OS (FIXED)
 -- ============================================================
 
 -- 1. CLEANUP: Destroy previous instance if it exists
@@ -17,10 +16,10 @@ getgenv().CameraTechHub = Rayfield
 
 -- 3. Create the Main Window (Camera Tech Theme)
 local Window = Rayfield:CreateWindow({
-    Name = "Camera Tech OS | v3.0",
+    Name = "Camera Tech OS | v3.1",
     LoadingTitle = "Booting Camera Systems...",
     LoadingSubtitle = "Surveillance active",
-    Theme = "Ocean", -- Light Blue/Cyan theme
+    Theme = "Ocean", 
     ToggleUIKeybind = "RightShift",
 })
 
@@ -41,10 +40,10 @@ local currentJump = 50
 local originalBrightness = Lighting.Brightness
 
 -- ============================================================
--- ⚙️ BACKEND LOGIC (The actual working code)
+-- ⚙️ BACKEND LOGIC (Working Features)
 -- ============================================================
 
--- Function to apply stats to the character (Runs on spawn)
+-- Apply stats on spawn/respawn
 local function applyCharacterSettings(char)
     local humanoid = char:WaitForChild("Humanoid", 5)
     if humanoid then
@@ -54,9 +53,8 @@ local function applyCharacterSettings(char)
     end
 end
 
--- Listen for respawns to re-apply stats automatically
 player.CharacterAdded:Connect(function(char)
-    task.wait(1) -- Wait for character to fully load
+    task.wait(1) 
     applyCharacterSettings(char)
 end)
 
@@ -72,20 +70,19 @@ task.spawn(function()
     end
 end)
 
--- ESP Loop (Highlights Toilets)
+-- ESP Loop
 task.spawn(function()
-    while task.wait(1) do -- Scans every 1 second to prevent lag
+    while task.wait(1) do 
         if espRunning then
             for _, obj in pairs(workspace:GetDescendants()) do
-                -- Check if object is a toilet/enemy and hasn't been highlighted yet
                 if (obj:IsA("Model") or obj:IsA("BasePart")) and not activeHighlights[obj] then
                     local name = obj.Name:lower()
                     if name:find("toilet") or name:find("skibidi") or name:find("enemy") then
                         local highlight = Instance.new("Highlight")
                         highlight.Name = "CameraESP"
                         highlight.Adornee = obj
-                        highlight.FillColor = Color3.fromRGB(0, 255, 255) -- Cyan
-                        highlight.OutlineColor = Color3.fromRGB(255, 255, 255) -- White
+                        highlight.FillColor = Color3.fromRGB(0, 255, 255) 
+                        highlight.OutlineColor = Color3.fromRGB(255, 255, 255) 
                         highlight.FillTransparency = 0.4
                         highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
                         highlight.Parent = obj
@@ -97,8 +94,7 @@ task.spawn(function()
     end
 end)
 
--- Anti-AFK Loop
-VirtualUser.CaptureController = function() end
+-- Anti-AFK
 player.Idled:Connect(function()
     if antiAfkEnabled then
         VirtualUser:CaptureController()
@@ -107,7 +103,7 @@ player.Idled:Connect(function()
 end)
 
 -- ============================================================
--- 🖥️ UI CREATION (The Menu)
+-- 🖥️ UI CREATION
 -- ============================================================
 
 -- TAB 1: CAMERA ESP
@@ -123,7 +119,6 @@ ESPTab:CreateToggle({
         if value then 
             Rayfield:Notify({Title = "Camera ESP", Content = "Surveillance online.", Duration = 3})
         else
-            -- Clean up highlights when turned off
             for obj, highlight in pairs(activeHighlights) do
                 if highlight and highlight.Parent then highlight:Destroy() end
             end
@@ -248,7 +243,6 @@ SettingsTab:CreateButton({
     end,
 })
 
--- Clean up when closing
 Rayfield:OnClose(function()
     if getgenv().CameraTechHub == Rayfield then
         getgenv().CameraTechHub = nil
@@ -257,6 +251,6 @@ end)
 
 Rayfield:Notify({
     Title = "Camera Tech OS",
-    Content = "All systems initialized. Press RightShift to toggle.",
+    Content = "System initialized. Press RightShift to toggle.",
     Duration = 5,
 })
