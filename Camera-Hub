@@ -1,70 +1,53 @@
 -- ============================================================
---  ST BLOCKADE BATTLEFRONT - ADVANCED HUB (SELF-CLEANING)
---  Re-executing this script will destroy the previous UI.
+--  ST BLOCKADE BATTLEFRONT - CAMERA TECH OS
+--  Modern UI | Light Blue Theme | Optimized
 -- ============================================================
 
--- 1. CLEANUP: Destroy the previous instance if it exists
-if getgenv().STBlockadeHub and getgenv().STBlockadeHub.Destroy then
+-- 1. CLEANUP: Destroy previous instance if it exists
+if getgenv().CameraTechHub and getgenv().CameraTechHub.Destroy then
     pcall(function()
-        getgenv().STBlockadeHub:Destroy()
+        getgenv().CameraTechHub:Destroy()
     end)
-    task.wait(0.5) -- Small delay to ensure the old UI is fully removed
+    task.wait(0.5) 
 end
 
--- 2. Load the Rayfield UI Library
+-- 2. Load Rayfield UI
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
-getgenv().STBlockadeHub = Rayfield -- Store the instance globally for cleanup
+getgenv().CameraTechHub = Rayfield
 
--- 3. Create the Main Window
+-- 3. Create the Main Window (Camera OS Theme)
 local Window = Rayfield:CreateWindow({
-    Name = "ST Blockade Hub | v2.0",
-    LoadingTitle = "Loading Advanced Hub...",
-    LoadingSubtitle = "by You",
-    ToggleUIKeybind = "K",
+    Name = "Camera Tech OS | v3.0",
+    LoadingTitle = "Booting Camera Systems...",
+    LoadingSubtitle = "Surveillance active",
+    Theme = "Ocean", -- This gives the Rayfield UI a beautiful light blue accent!
+    ToggleUIKeybind = "RightShift", -- Press RightShift to hide/show
+    
     ConfigurationSaving = {
         Enabled = true,
-        FolderName = "STBlockadeHub",
-        FileName = "Config",
+        FolderName = "CameraTechHub",
+        FileName = "CameraConfig"
     },
 })
 
--- 4. Shared Variables & Services
+-- Services & Variables
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local activeHighlights = {}
-local espConnection = nil
+local espLoop = nil
 local godModeConnection = nil
-local speedConnection = nil
 
 -- ============================================================
--- TAB 1: ESP
+-- TAB 1: CAMERA ESP (The Main Feature)
 -- ============================================================
-local ESPTab = Window:CreateTab("ESP", 4483362458)
-ESPTab:CreateSection("Toilet Highlighting")
-
-local ESP_COLOR = Color3.fromRGB(255, 0, 0)
-local OUTLINE_COLOR = Color3.fromRGB(255, 255, 255)
+-- Replace "6031075931" with your uploaded image ID!
+local ESPTab = Window:CreateTab("Camera ESP", 6031075931) 
+ESPTab:CreateSection("Target Acquisition")
 
 local function isToilet(obj)
     local name = obj.Name:lower()
     return name:find("toilet") or name:find("skibidi")
-end
-
-local function applyHighlight(obj)
-    if activeHighlights[obj] then return end
-    if not obj:IsA("Model") and not obj:IsA("BasePart") then return end
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "ToiletESP_Highlight"
-    highlight.Adornee = obj
-    highlight.FillColor = ESP_COLOR
-    highlight.OutlineColor = OUTLINE_COLOR
-    highlight.FillTransparency = 0.5
-    highlight.OutlineTransparency = 0
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    highlight.Parent = obj
-    activeHighlights[obj] = highlight
 end
 
 local function clearAllHighlights()
@@ -77,162 +60,182 @@ local function clearAllHighlights()
 end
 
 local function startESP()
-    if espConnection then return end
-    espConnection = RunService.Heartbeat:Connect(function()
-        for _, obj in pairs(workspace:GetDescendants()) do
-            if isToilet(obj) then
-                applyHighlight(obj)
+    if espLoop then return end
+    espLoop = task.spawn(function()
+        while task.wait(1) do -- Checks every 1 second to prevent lag
+            for _, obj in pairs(workspace:GetDescendants()) do
+                if isToilet(obj) and not activeHighlights[obj] then
+                    if obj:IsA("Model") or obj:IsA("BasePart") then
+                        local highlight = Instance.new("Highlight")
+                        highlight.Name = "CameraESP"
+                        highlight.Adornee = obj
+                        highlight.FillColor = Color3.fromRGB(0, 255, 255) -- Camera Cyan
+                        highlight.OutlineColor = Color3.fromRGB(255, 255, 255) -- White outline
+                        highlight.FillTransparency = 0.5
+                        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        highlight.Parent = obj
+                        activeHighlights[obj] = highlight
+                    end
+                end
             end
         end
     end)
 end
 
 local function stopESP()
-    if espConnection then
-        espConnection:Disconnect()
-        espConnection = nil
+    if espLoop then
+        task.cancel(espLoop)
+        espLoop = nil
     end
     clearAllHighlights()
 end
 
 ESPTab:CreateToggle({
-    Name = "Highlight Toilets",
+    Name = "Highlight Toilets (Cyan ESP)",
     CurrentValue = false,
     Flag = "ToiletESP",
     Callback = function(value)
-        if value then startESP() else stopESP() end
+        if value then 
+            startESP() 
+            Rayfield:Notify({Title = "Camera ESP", Content = "Surveillance online.", Duration = 3, Icon = 6031075931})
+        else 
+            stopESP() 
+        end
     end,
 })
 
 -- ============================================================
--- TAB 2: PLAYER
+-- TAB 2: PLAYER MODULE
 -- ============================================================
-local PlayerTab = Window:CreateTab("Player", 4483362458)
-PlayerTab:CreateSection("Character Modifications")
+local PlayerTab = Window:CreateTab("Player Module", 6031075931)
+PlayerTab:CreateSection("Titan Enhancements")
 
 -- God Mode
-local function startGodMode()
-    if godModeConnection then return end
-    godModeConnection = RunService.Heartbeat:Connect(function()
-        local char = player.Character
-        if char then
-            local humanoid = char:FindFirstChild("Humanoid")
-            if humanoid then
-                humanoid.Health = humanoid.MaxHealth
-            end
-        end
-    end)
-end
-
-local function stopGodMode()
-    if godModeConnection then
-        godModeConnection:Disconnect()
-        godModeConnection = nil
-    end
-end
-
 PlayerTab:CreateToggle({
-    Name = "God Mode (Infinite Health)",
+    Name = "Titanium Health (God Mode)",
     CurrentValue = false,
     Flag = "GodMode",
     Callback = function(value)
         if value then
-            startGodMode()
-            Rayfield:Notify({Title = "God Mode", Content = "Enabled", Duration = 3})
+            if not godModeConnection then
+                godModeConnection = RunService.Heartbeat:Connect(function()
+                    local char = player.Character
+                    if char and char:FindFirstChild("Humanoid") then
+                        char.Humanoid.Health = char.Humanoid.MaxHealth
+                    end
+                end)
+            end
         else
-            stopGodMode()
-            Rayfield:Notify({Title = "God Mode", Content = "Disabled", Duration = 3})
+            if godModeConnection then
+                godModeConnection:Disconnect()
+                godModeConnection = nil
+            end
         end
     end,
 })
 
 -- Speed Slider
-local function setSpeed(speed)
-    local char = player.Character
-    if char then
-        local humanoid = char:FindFirstChild("Humanoid")
-        if humanoid then
-            humanoid.WalkSpeed = speed
-        end
-    end
-end
-
 PlayerTab:CreateSlider({
-    Name = "Walk Speed",
-    Range = {16, 250},
+    Name = "Camera Movement Speed",
+    Range = {16, 300},
     Increment = 1,
     Suffix = "Speed",
     CurrentValue = 16,
     Flag = "WalkSpeed",
     Callback = function(value)
-        setSpeed(value)
+        local char = player.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.WalkSpeed = value
+        end
+    end,
+})
+
+-- Jump Slider
+PlayerTab:CreateSlider({
+    Name = "Jump Power",
+    Range = {50, 500},
+    Increment = 10,
+    Suffix = "Power",
+    CurrentValue = 50,
+    Flag = "JumpPower",
+    Callback = function(value)
+        local char = player.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.JumpPower = value
+            char.Humanoid.UseJumpPower = true
+        end
     end,
 })
 
 -- ============================================================
--- TAB 3: TELEPORT
+-- TAB 3: NAVIGATION
 -- ============================================================
-local TeleportTab = Window:CreateTab("Teleport", 4483362458)
-TeleportTab:CreateSection("Map Teleports")
+local TeleportTab = Window:CreateTab("Navigation", 6031075931)
+TeleportTab:CreateSection("Base Teleports")
 
 local function teleportTo(position)
     local char = player.Character
-    if char then
-        local root = char:FindFirstChild("HumanoidRootPart")
-        if root then
-            root.CFrame = CFrame.new(position)
-        end
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = CFrame.new(position)
     end
 end
 
 TeleportTab:CreateButton({
     Name = "Teleport to Center",
     Callback = function()
-        teleportTo(Vector3.new(0, 10, 0)) -- Adjust coordinates as needed
-        Rayfield:Notify({Title = "Teleport", Content = "Moved to Center", Duration = 3})
+        teleportTo(Vector3.new(0, 10, 0))
+        Rayfield:Notify({Title = "Navigation", Content = "Warped to Center", Duration = 3})
     end,
 })
 
 TeleportTab:CreateButton({
-    Name = "Teleport to Spawn",
+    Name = "Teleport to Spawn Base",
     Callback = function()
-        -- Attempts to teleport to the game's spawn location
         local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
         if spawn then
             teleportTo(spawn.Position + Vector3.new(0, 5, 0))
-            Rayfield:Notify({Title = "Teleport", Content = "Moved to Spawn", Duration = 3})
+            Rayfield:Notify({Title = "Navigation", Content = "Warped to Base", Duration = 3})
         else
-            Rayfield:Notify({Title = "Teleport", Content = "Spawn not found", Duration = 3})
+            Rayfield:Notify({Title = "Navigation Error", Content = "Spawn not found", Duration = 3})
         end
     end,
 })
 
 -- ============================================================
--- TAB 4: SETTINGS / CLEANUP
+-- TAB 4: SYSTEM SETTINGS
 -- ============================================================
-local SettingsTab = Window:CreateTab("Settings", 4483362458)
-SettingsTab:CreateSection("Hub Management")
+local SettingsTab = Window:CreateTab("System", 6031075931)
+SettingsTab:CreateSection("Camera OS Controls")
 
 SettingsTab:CreateButton({
-    Name = "Destroy Hub (Close UI)",
+    Name = "Reboot UI (Close Menu)",
     Callback = function()
         Rayfield:Destroy()
-        getgenv().STBlockadeHub = nil -- Clear the global reference
-        Rayfield:Notify({
-            Title = "Hub Closed",
-            Content = "The UI has been destroyed. Re-execute to load again.",
-            Duration = 3,
-        })
+        getgenv().CameraTechHub = nil 
     end,
 })
 
--- Cleanup on script unload (if supported by the executor)
+SettingsTab:CreateButton({
+    Name = "Rejoin Server",
+    Callback = function()
+        game:GetService("TeleportService"):Teleport(game.PlaceId, player)
+    end,
+})
+
+-- Clean up when closing
 Rayfield:OnClose(function()
     stopESP()
-    stopGodMode()
-    if getgenv().STBlockadeHub == Rayfield then
-        getgenv().STBlockadeHub = nil
+    if godModeConnection then godModeConnection:Disconnect() end
+    if getgenv().CameraTechHub == Rayfield then
+        getgenv().CameraTechHub = nil
     end
 end)
+
+Rayfield:Notify({
+    Title = "Camera Tech OS",
+    Content = "System initialized. Press RightShift to toggle.",
+    Duration = 5,
+    Icon = 6031075931
+})
 
 print("[ST Blockade Hub] Loaded successfully. Press K to toggle the UI.")
