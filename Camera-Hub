@@ -1,6 +1,6 @@
 -- ============================================================
---  ST BLOCKADE BATTLEFRONT - CAMERA TECH OS
---  Modern UI | Light Blue Theme | Optimized
+--  ST BLOCKADE BATTLEFRONT - CAMERA TECH OS (FULLY FUNCTIONAL)
+--  Includes UI + Working Features + Auto-Respawn Re-application
 -- ============================================================
 
 -- 1. CLEANUP: Destroy previous instance if it exists
@@ -15,63 +15,78 @@ end
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 getgenv().CameraTechHub = Rayfield
 
--- 3. Create the Main Window (Camera OS Theme)
+-- 3. Create the Main Window (Camera Tech Theme)
 local Window = Rayfield:CreateWindow({
     Name = "Camera Tech OS | v3.0",
     LoadingTitle = "Booting Camera Systems...",
     LoadingSubtitle = "Surveillance active",
-    Theme = "Ocean", -- This gives the Rayfield UI a beautiful light blue accent!
-    ToggleUIKeybind = "RightShift", -- Press RightShift to hide/show
-    
-    ConfigurationSaving = {
-        Enabled = true,
-        FolderName = "CameraTechHub",
-        FileName = "CameraConfig"
-    },
+    Theme = "Ocean", -- Light Blue/Cyan theme
+    ToggleUIKeybind = "RightShift",
 })
 
--- Services & Variables
+-- Services & Core Variables
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local VirtualUser = game:GetService("VirtualUser")
 local player = Players.LocalPlayer
+
+-- Feature States
 local activeHighlights = {}
-local espLoop = nil
-local godModeConnection = nil
+local espRunning = false
+local godModeEnabled = false
+local antiAfkEnabled = false
+local currentSpeed = 16
+local currentJump = 50
+local originalBrightness = Lighting.Brightness
 
 -- ============================================================
--- TAB 1: CAMERA ESP (The Main Feature)
+-- ⚙️ BACKEND LOGIC (The actual working code)
 -- ============================================================
--- Replace "6031075931" with your uploaded image ID!
-local ESPTab = Window:CreateTab("Camera ESP", 6031075931) 
-ESPTab:CreateSection("Target Acquisition")
 
-local function isToilet(obj)
-    local name = obj.Name:lower()
-    return name:find("toilet") or name:find("skibidi")
+-- Function to apply stats to the character (Runs on spawn)
+local function applyCharacterSettings(char)
+    local humanoid = char:WaitForChild("Humanoid", 5)
+    if humanoid then
+        humanoid.WalkSpeed = currentSpeed
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = currentJump
+    end
 end
 
-local function clearAllHighlights()
-    for obj, highlight in pairs(activeHighlights) do
-        if highlight and highlight.Parent then
-            highlight:Destroy()
+-- Listen for respawns to re-apply stats automatically
+player.CharacterAdded:Connect(function(char)
+    task.wait(1) -- Wait for character to fully load
+    applyCharacterSettings(char)
+end)
+
+-- God Mode Loop
+task.spawn(function()
+    while task.wait(0.1) do
+        if godModeEnabled and player.Character then
+            local humanoid = player.Character:FindFirstChild("Humanoid")
+            if humanoid and humanoid.Health > 0 then
+                humanoid.Health = humanoid.MaxHealth
+            end
         end
     end
-    activeHighlights = {}
-end
+end)
 
-local function startESP()
-    if espLoop then return end
-    espLoop = task.spawn(function()
-        while task.wait(1) do -- Checks every 1 second to prevent lag
+-- ESP Loop (Highlights Toilets)
+task.spawn(function()
+    while task.wait(1) do -- Scans every 1 second to prevent lag
+        if espRunning then
             for _, obj in pairs(workspace:GetDescendants()) do
-                if isToilet(obj) and not activeHighlights[obj] then
-                    if obj:IsA("Model") or obj:IsA("BasePart") then
+                -- Check if object is a toilet/enemy and hasn't been highlighted yet
+                if (obj:IsA("Model") or obj:IsA("BasePart")) and not activeHighlights[obj] then
+                    local name = obj.Name:lower()
+                    if name:find("toilet") or name:find("skibidi") or name:find("enemy") then
                         local highlight = Instance.new("Highlight")
                         highlight.Name = "CameraESP"
                         highlight.Adornee = obj
-                        highlight.FillColor = Color3.fromRGB(0, 255, 255) -- Camera Cyan
-                        highlight.OutlineColor = Color3.fromRGB(255, 255, 255) -- White outline
-                        highlight.FillTransparency = 0.5
+                        highlight.FillColor = Color3.fromRGB(0, 255, 255) -- Cyan
+                        highlight.OutlineColor = Color3.fromRGB(255, 255, 255) -- White
+                        highlight.FillTransparency = 0.4
                         highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
                         highlight.Parent = obj
                         activeHighlights[obj] = highlight
@@ -79,62 +94,76 @@ local function startESP()
                 end
             end
         end
-    end)
-end
-
-local function stopESP()
-    if espLoop then
-        task.cancel(espLoop)
-        espLoop = nil
     end
-    clearAllHighlights()
-end
+end)
+
+-- Anti-AFK Loop
+VirtualUser.CaptureController = function() end
+player.Idled:Connect(function()
+    if antiAfkEnabled then
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new())
+    end
+end)
+
+-- ============================================================
+-- 🖥️ UI CREATION (The Menu)
+-- ============================================================
+
+-- TAB 1: CAMERA ESP
+local ESPTab = Window:CreateTab("Camera ESP", 6031075931) 
+ESPTab:CreateSection("Target Acquisition")
 
 ESPTab:CreateToggle({
-    Name = "Highlight Toilets (Cyan ESP)",
+    Name = "Highlight Enemies (Cyan ESP)",
     CurrentValue = false,
     Flag = "ToiletESP",
     Callback = function(value)
+        espRunning = value
         if value then 
-            startESP() 
-            Rayfield:Notify({Title = "Camera ESP", Content = "Surveillance online.", Duration = 3, Icon = 6031075931})
-        else 
-            stopESP() 
+            Rayfield:Notify({Title = "Camera ESP", Content = "Surveillance online.", Duration = 3})
+        else
+            -- Clean up highlights when turned off
+            for obj, highlight in pairs(activeHighlights) do
+                if highlight and highlight.Parent then highlight:Destroy() end
+            end
+            activeHighlights = {}
+            Rayfield:Notify({Title = "Camera ESP", Content = "Surveillance offline.", Duration = 3})
         end
     end,
 })
 
--- ============================================================
+ESPTab:CreateToggle({
+    Name = "Fullbright (Remove Shadows)",
+    CurrentValue = false,
+    Flag = "Fullbright",
+    Callback = function(value)
+        if value then
+            Lighting.Brightness = 2
+            Lighting.ClockTime = 14
+            Lighting.FogEnd = 100000
+            Lighting.GlobalShadows = false
+        else
+            Lighting.Brightness = originalBrightness
+            Lighting.GlobalShadows = true
+        end
+    end,
+})
+
 -- TAB 2: PLAYER MODULE
--- ============================================================
 local PlayerTab = Window:CreateTab("Player Module", 6031075931)
 PlayerTab:CreateSection("Titan Enhancements")
 
--- God Mode
 PlayerTab:CreateToggle({
     Name = "Titanium Health (God Mode)",
     CurrentValue = false,
     Flag = "GodMode",
     Callback = function(value)
-        if value then
-            if not godModeConnection then
-                godModeConnection = RunService.Heartbeat:Connect(function()
-                    local char = player.Character
-                    if char and char:FindFirstChild("Humanoid") then
-                        char.Humanoid.Health = char.Humanoid.MaxHealth
-                    end
-                end)
-            end
-        else
-            if godModeConnection then
-                godModeConnection:Disconnect()
-                godModeConnection = nil
-            end
-        end
+        godModeEnabled = value
+        Rayfield:Notify({Title = "God Mode", Content = value and "Enabled" or "Disabled", Duration = 2})
     end,
 })
 
--- Speed Slider
 PlayerTab:CreateSlider({
     Name = "Camera Movement Speed",
     Range = {16, 300},
@@ -143,14 +172,13 @@ PlayerTab:CreateSlider({
     CurrentValue = 16,
     Flag = "WalkSpeed",
     Callback = function(value)
-        local char = player.Character
-        if char and char:FindFirstChild("Humanoid") then
-            char.Humanoid.WalkSpeed = value
+        currentSpeed = value
+        if player.Character and player.Character:FindFirstChild("Humanoid") then
+            player.Character.Humanoid.WalkSpeed = value
         end
     end,
 })
 
--- Jump Slider
 PlayerTab:CreateSlider({
     Name = "Jump Power",
     Range = {50, 500},
@@ -159,51 +187,49 @@ PlayerTab:CreateSlider({
     CurrentValue = 50,
     Flag = "JumpPower",
     Callback = function(value)
-        local char = player.Character
-        if char and char:FindFirstChild("Humanoid") then
-            char.Humanoid.JumpPower = value
-            char.Humanoid.UseJumpPower = true
+        currentJump = value
+        if player.Character and player.Character:FindFirstChild("Humanoid") then
+            player.Character.Humanoid.UseJumpPower = true
+            player.Character.Humanoid.JumpPower = value
         end
     end,
 })
 
--- ============================================================
+PlayerTab:CreateToggle({
+    Name = "Anti-AFK (Prevent Kick)",
+    CurrentValue = false,
+    Flag = "AntiAfk",
+    Callback = function(value)
+        antiAfkEnabled = value
+    end,
+})
+
 -- TAB 3: NAVIGATION
--- ============================================================
 local TeleportTab = Window:CreateTab("Navigation", 6031075931)
 TeleportTab:CreateSection("Base Teleports")
-
-local function teleportTo(position)
-    local char = player.Character
-    if char and char:FindFirstChild("HumanoidRootPart") then
-        char.HumanoidRootPart.CFrame = CFrame.new(position)
-    end
-end
 
 TeleportTab:CreateButton({
     Name = "Teleport to Center",
     Callback = function()
-        teleportTo(Vector3.new(0, 10, 0))
-        Rayfield:Notify({Title = "Navigation", Content = "Warped to Center", Duration = 3})
-    end,
-})
-
-TeleportTab:CreateButton({
-    Name = "Teleport to Spawn Base",
-    Callback = function()
-        local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
-        if spawn then
-            teleportTo(spawn.Position + Vector3.new(0, 5, 0))
-            Rayfield:Notify({Title = "Navigation", Content = "Warped to Base", Duration = 3})
-        else
-            Rayfield:Notify({Title = "Navigation Error", Content = "Spawn not found", Duration = 3})
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            player.Character.HumanoidRootPart.CFrame = CFrame.new(0, 10, 0)
+            Rayfield:Notify({Title = "Navigation", Content = "Warped to Center", Duration = 3})
         end
     end,
 })
 
--- ============================================================
+TeleportTab:CreateButton({
+    Name = "Teleport to Spawn",
+    Callback = function()
+        local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
+        if spawn and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            player.Character.HumanoidRootPart.CFrame = spawn.CFrame + Vector3.new(0, 5, 0)
+            Rayfield:Notify({Title = "Navigation", Content = "Warped to Spawn", Duration = 3})
+        end
+    end,
+})
+
 -- TAB 4: SYSTEM SETTINGS
--- ============================================================
 local SettingsTab = Window:CreateTab("System", 6031075931)
 SettingsTab:CreateSection("Camera OS Controls")
 
@@ -224,8 +250,6 @@ SettingsTab:CreateButton({
 
 -- Clean up when closing
 Rayfield:OnClose(function()
-    stopESP()
-    if godModeConnection then godModeConnection:Disconnect() end
     if getgenv().CameraTechHub == Rayfield then
         getgenv().CameraTechHub = nil
     end
@@ -233,9 +257,6 @@ end)
 
 Rayfield:Notify({
     Title = "Camera Tech OS",
-    Content = "System initialized. Press RightShift to toggle.",
+    Content = "All systems initialized. Press RightShift to toggle.",
     Duration = 5,
-    Icon = 6031075931
 })
-
-print("[ST Blockade Hub] Loaded successfully. Press K to toggle the UI.")
