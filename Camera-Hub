@@ -1,0 +1,238 @@
+-- ============================================================
+--  ST BLOCKADE BATTLEFRONT - ADVANCED HUB (SELF-CLEANING)
+--  Re-executing this script will destroy the previous UI.
+-- ============================================================
+
+-- 1. CLEANUP: Destroy the previous instance if it exists
+if getgenv().STBlockadeHub and getgenv().STBlockadeHub.Destroy then
+    pcall(function()
+        getgenv().STBlockadeHub:Destroy()
+    end)
+    task.wait(0.5) -- Small delay to ensure the old UI is fully removed
+end
+
+-- 2. Load the Rayfield UI Library
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+getgenv().STBlockadeHub = Rayfield -- Store the instance globally for cleanup
+
+-- 3. Create the Main Window
+local Window = Rayfield:CreateWindow({
+    Name = "ST Blockade Hub | v2.0",
+    LoadingTitle = "Loading Advanced Hub...",
+    LoadingSubtitle = "by You",
+    ToggleUIKeybind = "K",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "STBlockadeHub",
+        FileName = "Config",
+    },
+})
+
+-- 4. Shared Variables & Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+local activeHighlights = {}
+local espConnection = nil
+local godModeConnection = nil
+local speedConnection = nil
+
+-- ============================================================
+-- TAB 1: ESP
+-- ============================================================
+local ESPTab = Window:CreateTab("ESP", 4483362458)
+ESPTab:CreateSection("Toilet Highlighting")
+
+local ESP_COLOR = Color3.fromRGB(255, 0, 0)
+local OUTLINE_COLOR = Color3.fromRGB(255, 255, 255)
+
+local function isToilet(obj)
+    local name = obj.Name:lower()
+    return name:find("toilet") or name:find("skibidi")
+end
+
+local function applyHighlight(obj)
+    if activeHighlights[obj] then return end
+    if not obj:IsA("Model") and not obj:IsA("BasePart") then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ToiletESP_Highlight"
+    highlight.Adornee = obj
+    highlight.FillColor = ESP_COLOR
+    highlight.OutlineColor = OUTLINE_COLOR
+    highlight.FillTransparency = 0.5
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = obj
+    activeHighlights[obj] = highlight
+end
+
+local function clearAllHighlights()
+    for obj, highlight in pairs(activeHighlights) do
+        if highlight and highlight.Parent then
+            highlight:Destroy()
+        end
+    end
+    activeHighlights = {}
+end
+
+local function startESP()
+    if espConnection then return end
+    espConnection = RunService.Heartbeat:Connect(function()
+        for _, obj in pairs(workspace:GetDescendants()) do
+            if isToilet(obj) then
+                applyHighlight(obj)
+            end
+        end
+    end)
+end
+
+local function stopESP()
+    if espConnection then
+        espConnection:Disconnect()
+        espConnection = nil
+    end
+    clearAllHighlights()
+end
+
+ESPTab:CreateToggle({
+    Name = "Highlight Toilets",
+    CurrentValue = false,
+    Flag = "ToiletESP",
+    Callback = function(value)
+        if value then startESP() else stopESP() end
+    end,
+})
+
+-- ============================================================
+-- TAB 2: PLAYER
+-- ============================================================
+local PlayerTab = Window:CreateTab("Player", 4483362458)
+PlayerTab:CreateSection("Character Modifications")
+
+-- God Mode
+local function startGodMode()
+    if godModeConnection then return end
+    godModeConnection = RunService.Heartbeat:Connect(function()
+        local char = player.Character
+        if char then
+            local humanoid = char:FindFirstChild("Humanoid")
+            if humanoid then
+                humanoid.Health = humanoid.MaxHealth
+            end
+        end
+    end)
+end
+
+local function stopGodMode()
+    if godModeConnection then
+        godModeConnection:Disconnect()
+        godModeConnection = nil
+    end
+end
+
+PlayerTab:CreateToggle({
+    Name = "God Mode (Infinite Health)",
+    CurrentValue = false,
+    Flag = "GodMode",
+    Callback = function(value)
+        if value then
+            startGodMode()
+            Rayfield:Notify({Title = "God Mode", Content = "Enabled", Duration = 3})
+        else
+            stopGodMode()
+            Rayfield:Notify({Title = "God Mode", Content = "Disabled", Duration = 3})
+        end
+    end,
+})
+
+-- Speed Slider
+local function setSpeed(speed)
+    local char = player.Character
+    if char then
+        local humanoid = char:FindFirstChild("Humanoid")
+        if humanoid then
+            humanoid.WalkSpeed = speed
+        end
+    end
+end
+
+PlayerTab:CreateSlider({
+    Name = "Walk Speed",
+    Range = {16, 250},
+    Increment = 1,
+    Suffix = "Speed",
+    CurrentValue = 16,
+    Flag = "WalkSpeed",
+    Callback = function(value)
+        setSpeed(value)
+    end,
+})
+
+-- ============================================================
+-- TAB 3: TELEPORT
+-- ============================================================
+local TeleportTab = Window:CreateTab("Teleport", 4483362458)
+TeleportTab:CreateSection("Map Teleports")
+
+local function teleportTo(position)
+    local char = player.Character
+    if char then
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.CFrame = CFrame.new(position)
+        end
+    end
+end
+
+TeleportTab:CreateButton({
+    Name = "Teleport to Center",
+    Callback = function()
+        teleportTo(Vector3.new(0, 10, 0)) -- Adjust coordinates as needed
+        Rayfield:Notify({Title = "Teleport", Content = "Moved to Center", Duration = 3})
+    end,
+})
+
+TeleportTab:CreateButton({
+    Name = "Teleport to Spawn",
+    Callback = function()
+        -- Attempts to teleport to the game's spawn location
+        local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
+        if spawn then
+            teleportTo(spawn.Position + Vector3.new(0, 5, 0))
+            Rayfield:Notify({Title = "Teleport", Content = "Moved to Spawn", Duration = 3})
+        else
+            Rayfield:Notify({Title = "Teleport", Content = "Spawn not found", Duration = 3})
+        end
+    end,
+})
+
+-- ============================================================
+-- TAB 4: SETTINGS / CLEANUP
+-- ============================================================
+local SettingsTab = Window:CreateTab("Settings", 4483362458)
+SettingsTab:CreateSection("Hub Management")
+
+SettingsTab:CreateButton({
+    Name = "Destroy Hub (Close UI)",
+    Callback = function()
+        Rayfield:Destroy()
+        getgenv().STBlockadeHub = nil -- Clear the global reference
+        Rayfield:Notify({
+            Title = "Hub Closed",
+            Content = "The UI has been destroyed. Re-execute to load again.",
+            Duration = 3,
+        })
+    end,
+})
+
+-- Cleanup on script unload (if supported by the executor)
+Rayfield:OnClose(function()
+    stopESP()
+    stopGodMode()
+    if getgenv().STBlockadeHub == Rayfield then
+        getgenv().STBlockadeHub = nil
+    end
+end)
+
+print("[ST Blockade Hub] Loaded successfully. Press K to toggle the UI.")
